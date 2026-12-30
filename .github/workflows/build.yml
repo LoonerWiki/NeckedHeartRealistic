@@ -1,0 +1,73 @@
+name: Build NeckedHeartRealistic
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plugin:
+    if: github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLUGIN: NeckedHeartRealistic
+      SOURCE: Realistic.cs
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install Mono and archive tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mono-devel curl unzip zip
+
+      - name: Build and package ${{ env.PLUGIN }}
+        run: |
+          export TMPDIR="$RUNNER_TEMP"
+          version=$(sed -nE 's/^[[:space:]]*\[BepInPlugin\(.*, "([0-9]+\.[0-9]+\.[0-9]+)"\)\][[:space:]]*$/\1/p' "$SOURCE")
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Check BepInPlugin version in $SOURCE" >&2; exit 1; }
+          bash build.sh BepInEx/plugins
+          label="build-$GITHUB_RUN_NUMBER"
+          if [[ $GITHUB_RUN_ATTEMPT != 1 ]]; then label+="-attempt-$GITHUB_RUN_ATTEMPT"; fi
+          archive="$PLUGIN-$version-$label-Plugin.zip"
+          dll="BepInEx/plugins/$PLUGIN.dll"
+          test -s "$dll"
+          mkdir -p dist
+          printf '%s %s (%s)\nCommit: %s\n\nRemove any previous Realistic DLL. Copy %s to the same path under your game folder with BepInEx 5 installed.\n' \
+            "$PLUGIN" "$version" "$label" "$GITHUB_SHA" "$dll" > "$PLUGIN.txt"
+          zip -q -MM "dist/$archive" "$dll" "$PLUGIN.txt" README.md \
+            "Unity/$PLUGIN.png" docs/segmented-tube.png "Wiki tan Money.webp"
+          unzip -p "dist/$archive" README.md | cmp - README.md
+          cd dist
+          unzip -t "$archive"
+          sha512sum "$archive" > "$archive.sha512"
+          sha512sum --check --strict "$archive.sha512"
+          {
+            echo "### $PLUGIN $version — $label"
+            echo "Commit: [\`$GITHUB_SHA\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA)"
+            echo
+            echo "Download both files from **Artifacts**. To publish this build, [draft a release]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/new) for the commit above and attach both files."
+            printf '\n### SHA-512 checksum\n\n```text\n%s\n```\n' "$(cat "$archive.sha512")"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the installable ZIP to the Actions run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: dist/${{ env.PLUGIN }}-*-Plugin.zip
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload the SHA-512 checksum separately
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: dist/${{ env.PLUGIN }}-*-Plugin.zip.sha512
+          archive: false
+          if-no-files-found: error

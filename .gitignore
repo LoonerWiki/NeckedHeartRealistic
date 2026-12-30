@@ -1,0 +1,43 @@
+# Local builds and downloads
+/out/
+/bin/
+/obj/
+/dist/
+/artifacts/
+*.dll
+*.pdb
+*.mdb
+*.so
+*.so.*
+*.exe
+*.zip
+*.nupkg
+*.bin
+!/Unity/necked-heart.bin
+*.bytes
+
+# Editable artwork and generation tools stay in the separate workspace.
+/geometry/
+/docs/Integration.md
+
+# Game files, loader, logs and local settings
+/BepInEx/
+/BalloonPumpSimulator_Data/
+/BalloonPumpSimulator.x86_64
+/CustomCharacters/
+/UnityPlayer.*
+/doorstop_config.ini
+*.log
+*.tmp
+*.user
+*.suo
+*.bak
+*.key
+.env
+.env.*
+.idea/
+.junie/
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db
